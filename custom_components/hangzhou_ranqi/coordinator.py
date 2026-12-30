@@ -11,7 +11,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import HangzhouRanqiClient, HangzhouRanqiDailyUsage, HangzhouRanqiError
-from .const import CONF_ADDRESS, CONF_USER_NUMBER, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_ADDRESS,
+    CONF_LOGGED_IN_USER,
+    CONF_USER_NUMBER,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +37,7 @@ class HangzhouRanqiDataUpdateCoordinator(DataUpdateCoordinator[HangzhouRanqiDail
             async_get_clientsession(hass),
             entry.data[CONF_USER_NUMBER],
             entry.data[CONF_ADDRESS],
+            logged_in_user=entry.data.get(CONF_LOGGED_IN_USER),
         )
 
     async def _async_update_data(self) -> HangzhouRanqiDailyUsage:

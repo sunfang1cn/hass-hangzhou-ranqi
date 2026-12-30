@@ -8,7 +8,23 @@ from typing import Any
 
 from aiohttp import ClientError, ClientResponseError, ClientSession
 
-from .const import API_BASE_URL, QUERY_METER_DATE_PATH, USER_BASE_INFO_PATH
+from .const import (
+    API_BASE_URL,
+    COOKIE_LOGGED_IN_USER,
+    QUERY_METER_DATE_PATH,
+    USER_BASE_INFO_PATH,
+)
+
+
+def normalize_logged_in_user(value: str | None) -> str:
+    """Normalize a logged_in_user cookie value."""
+    cleaned = (value or "").strip()
+    prefix = f"{COOKIE_LOGGED_IN_USER}="
+    if cleaned.startswith(prefix):
+        cleaned = cleaned[len(prefix) :].strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] == '"':
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
 
 
 class HangzhouRanqiError(Exception):
@@ -16,7 +32,7 @@ class HangzhouRanqiError(Exception):
 
 
 class HangzhouRanqiAuthError(HangzhouRanqiError):
-    """Raised when the user number cannot be resolved."""
+    """Raised when authentication or user number validation fails."""
 
 
 @dataclass(frozen=True)
@@ -34,11 +50,18 @@ class HangzhouRanqiDailyUsage:
 class HangzhouRanqiClient:
     """Small async client for the Hangzhou Ranqi web API."""
 
-    def __init__(self, session: ClientSession, user_number: str, address: str) -> None:
+    def __init__(
+        self,
+        session: ClientSession,
+        user_number: str,
+        address: str,
+        logged_in_user: str | None = None,
+    ) -> None:
         """Initialize the client."""
         self._session = session
         self._user_number = user_number
         self._configured_address = address
+        self._logged_in_user = normalize_logged_in_user(logged_in_user)
 
     async def async_get_latest_usage(
         self,
@@ -72,17 +95,23 @@ class HangzhouRanqiClient:
             usage=usage,
         )
 
-    async def async_validate(self) -> None:
-        """Validate that the configured user number has a supported meter."""
+    async def async_validate(self, today: date | None = None) -> None:
+        """Validate user number, supported meter, and daily usage access."""
         base_info = await self._async_get_user_base_info()
-        self._extract_meter_no(base_info)
+        meter_no = self._extract_meter_no(base_info)
+        await self._async_get_daily_usage_rows(meter_no, today or date.today())
 
     async def _async_get_user_base_info(self) -> dict[str, Any]:
         payload = await self._async_get_json(
             USER_BASE_INFO_PATH,
             {"userNo": self._user_number},
         )
-        if str(payload.get("status")) != "200":
+        status = str(payload.get("status"))
+        if status in ("401", "403"):
+            raise HangzhouRanqiAuthError(
+                str(payload.get("message") or "Authentication failed")
+            )
+        if status != "200":
             raise HangzhouRanqiAuthError(str(payload.get("message") or "Invalid user number"))
 
         data = payload.get("data")
@@ -100,13 +129,19 @@ class HangzhouRanqiClient:
         payload = await self._async_get_json(
             QUERY_METER_DATE_PATH,
             {
+                "userNo": self._user_number,
                 "meterNo": meter_no,
                 "startTime": start_day.isoformat(),
                 "endTime": today.isoformat(),
                 "limit": "7",
             },
         )
-        if str(payload.get("status")) != "200":
+        status = str(payload.get("status"))
+        if status in ("401", "403"):
+            raise HangzhouRanqiAuthError(
+                str(payload.get("message") or "Invalid logged_in_user cookie")
+            )
+        if status != "200":
             raise HangzhouRanqiError(str(payload.get("message") or "Unable to fetch daily usage"))
 
         data = payload.get("data")
@@ -116,9 +151,25 @@ class HangzhouRanqiClient:
         return [row for row in data if isinstance(row, dict)]
 
     async def _async_get_json(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+        if not self._logged_in_user:
+            raise HangzhouRanqiAuthError("logged_in_user cookie is required")
+
         url = f"{API_BASE_URL}{path}"
+        # Pass the raw Cookie header instead of aiohttp's cookies= parameter so
+        # values containing ":" or "=" are not double-quoted (which triggers HTTP 403).
+        headers = {
+            "Accept": "application/json, text/plain, */*",
+            "Cookie": f"{COOKIE_LOGGED_IN_USER}={self._logged_in_user}",
+        }
         try:
-            response = await self._session.get(url, params=params, timeout=20)
+            response = await self._session.get(
+                url,
+                params=params,
+                headers=headers,
+                timeout=20,
+            )
+            if response.status in (401, 403):
+                raise HangzhouRanqiAuthError(f"Authentication failed (HTTP {response.status})")
             response.raise_for_status()
             payload = await response.json(content_type=None)
         except (ClientError, ClientResponseError, TimeoutError) as err:

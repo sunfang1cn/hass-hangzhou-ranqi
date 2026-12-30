@@ -6,7 +6,7 @@
 
 ## 功能
 
-- 通过 UI 配置用户编号和地址。
+- 通过 UI 配置用户编号、地址和 `logged_in_user` Cookie。
 - 默认每 2 小时刷新一次数据。
 - 提供两个传感器：
   - `燃气用量`：最新一天的燃气用量，单位 `m³`。
@@ -35,6 +35,7 @@
 4. 输入：
    - `用户编号`：杭州燃气用户编号，例如 `0023649600`。
    - `地址`：杭州燃气页面中的地址文本。
+   - `logged_in_user Cookie`：请求 `ht-service.hzgas.cn` 接口时 Cookie 中 `logged_in_user` 的值（可直接粘贴值本身，或 `logged_in_user=...`）。可在浏览器/微信开发者工具登录后从请求头获取。
 
 配置完成后，集成会自动获取用户对应的 NB 燃气表，并读取最近 7 天数据中的最新一天记录。
 
@@ -42,8 +43,8 @@
 
 本集成使用杭州天然气有限公司线上服务接口：
 
-- 用户信息：`https://ht-service.hzgas.cn/OnlineService/transferSystem/userBaseInfo`
-- 每日用量：`https://ht-service.hzgas.cn/OnlineService/transferSystem/queryMeterDate`
+- 用户信息：`https://ht-service.hzgas.cn/card_no/OnlineService/transferSystem/userBaseInfo`
+- 每日用量：`https://ht-service.hzgas.cn/card_no/OnlineService/transferSystem/queryMeterDate`
 
 
 

@@ -10,8 +10,13 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import HangzhouRanqiAuthError, HangzhouRanqiClient, HangzhouRanqiError
-from .const import CONF_ADDRESS, CONF_USER_NUMBER, DOMAIN
+from .api import (
+    HangzhouRanqiAuthError,
+    HangzhouRanqiClient,
+    HangzhouRanqiError,
+    normalize_logged_in_user,
+)
+from .const import CONF_ADDRESS, CONF_LOGGED_IN_USER, CONF_USER_NUMBER, DOMAIN
 
 
 class HangzhouRanqiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -26,11 +31,13 @@ class HangzhouRanqiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             user_number = user_input[CONF_USER_NUMBER].strip()
             address = user_input[CONF_ADDRESS].strip()
+            logged_in_user = normalize_logged_in_user(user_input[CONF_LOGGED_IN_USER])
 
             client = HangzhouRanqiClient(
                 async_get_clientsession(self.hass),
                 user_number,
                 address,
+                logged_in_user=logged_in_user,
             )
 
             try:
@@ -47,6 +54,7 @@ class HangzhouRanqiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data={
                         CONF_USER_NUMBER: user_number,
                         CONF_ADDRESS: address,
+                        CONF_LOGGED_IN_USER: logged_in_user,
                     },
                 )
 
@@ -56,6 +64,7 @@ class HangzhouRanqiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(CONF_USER_NUMBER): str,
                     vol.Required(CONF_ADDRESS): str,
+                    vol.Required(CONF_LOGGED_IN_USER): str,
                 }
             ),
             errors=errors,

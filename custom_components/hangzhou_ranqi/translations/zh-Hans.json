@@ -3,16 +3,17 @@
     "step": {
       "user": {
         "title": "杭州燃气",
-        "description": "输入杭州燃气用户编号和地址。",
+        "description": "输入杭州燃气用户编号、地址和 logged_in_user Cookie。",
         "data": {
           "user_number": "用户编号",
-          "address": "地址"
+          "address": "地址",
+          "logged_in_user": "logged_in_user Cookie"
         }
       }
     },
     "error": {
       "cannot_connect": "无法连接杭州燃气服务。",
-      "invalid_auth": "无法用该用户编号找到可用的 NB 燃气表。"
+      "invalid_auth": "无法验证用户编号或 logged_in_user Cookie，请检查后重试。"
     },
     "abort": {
       "already_configured": "该用户编号已经配置。"
